@@ -1,0 +1,40 @@
+// Marketing funnel & attribution DAX measures
+// Author: Amaan Shaikh | Portfolio/demo project
+// Data: demo campaign data only. Table assumed: CampaignDaily
+
+Impressions = SUM ( CampaignDaily[impressions] )
+Clicks = SUM ( CampaignDaily[clicks] )
+Leads = SUM ( CampaignDaily[leads] )
+Customers = SUM ( CampaignDaily[customers] )
+Ad Spend = SUM ( CampaignDaily[spend] )
+Attributed Revenue = SUM ( CampaignDaily[attributed_revenue] )
+
+Click-Through Rate = DIVIDE ( [Clicks], [Impressions] )
+Click-to-Lead Rate = DIVIDE ( [Leads], [Clicks] )
+Lead-to-Customer Rate = DIVIDE ( [Customers], [Leads] )
+Overall Conversion Rate = DIVIDE ( [Customers], [Impressions] )
+
+ROAS = DIVIDE ( [Attributed Revenue], [Ad Spend] )
+CAC = DIVIDE ( [Ad Spend], [Customers] )
+Average LTV = AVERAGE ( CampaignDaily[ltv_per_customer] )
+LTV to CAC = DIVIDE ( [Average LTV], [CAC] )
+
+// Demo budget simulator: 'Budget Shift' is a what-if parameter table.
+// Scenario outputs depend on the assumptions entered; not a forecast.
+Simulated Spend =
+VAR ShiftPct = SELECTEDVALUE ( 'Budget Shift'[Shift %], 0.20 )
+VAR TotalSpend =
+    CALCULATE ( [Ad Spend], ALL ( CampaignDaily[channel] ) )
+RETURN
+    [Ad Spend] * ( 1 - ShiftPct )
+        + IF (
+            SELECTEDVALUE ( CampaignDaily[channel] ) = "Email",
+            TotalSpend * ShiftPct,
+            0
+        )
+
+Simulated Revenue =
+    [Attributed Revenue]
+        * POWER ( DIVIDE ( [Simulated Spend], [Ad Spend] ), 0.82 )
+
+Simulated ROAS = DIVIDE ( [Simulated Revenue], [Simulated Spend] )
