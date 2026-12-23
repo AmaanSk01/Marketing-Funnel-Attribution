@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marketing Funnel &amp; Attribution Dashboard (Demo)</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#111827;color:#f9fafb}
+header,main{max-width:1100px;margin:auto;padding:24px}
+.badge{background:#f59e0b;color:#111827;padding:4px 10px;border-radius:999px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.card{background:#1f2937;border-radius:14px;padding:18px;margin:16px 0}
+.kpi{font-size:1.8rem;font-weight:700}.bar{height:18px;background:#374151;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:#a78bfa}label{display:block;margin:12px 0}
+select,input{width:100%;padding:9px;border-radius:8px}table{width:100%;border-collapse:collapse}
+td,th{padding:8px;border-bottom:1px solid #374151;text-align:left}
+</style>
+</head>
+<body>
+<header><span class="badge">DEMO DATA</span>
+<h1>Marketing Funnel &amp; Attribution</h1>
+<p>Portfolio dashboard by Amaan Shaikh. All campaign figures are illustrative demo data; no real advertiser, customer or employer performance is claimed.</p></header>
+<main>
+<section class="card"><h2>AI budget simulator (demo scenario)</h2>
+<p>Move budget towards the strongest simulated ROAS channel. Outputs are scenarios based on assumptions, not forecasts.</p>
+<label>Share of budget moved to best channel: <span id="shiftLabel">20%</span>
+<input id="shift" type="range" min="0" max="60" value="20"></label>
+<label>Attribution model <select id="model"><option value="last">Last click</option><option value="first">First click</option><option value="linear">Linear</option></select></label>
+</section>
+<section class="grid" id="kpis"></section>
+<section class="card"><h2>Channel performance (simulated)</h2><div id="table"></div></section>
+<section class="card"><h2>Funnel</h2><div id="funnel"></div>
+<p>Attribution allocates credit; it does not prove a channel caused a conversion.</p></section>
+</main>
+<script>
+const channels=[
+ {name:'Paid Search',spend:42000,impressions:820000,clicks:49200,leads:6150,customers:1845,revenue:221400,ltv:180},
+ {name:'Paid Social',spend:36000,impressions:1400000,clicks:42000,leads:4200,customers:1050,revenue:115500,ltv:155},
+ {name:'Email',spend:6000,impressions:240000,clicks:19200,leads:3840,customers:1536,revenue:199680,ltv:210},
+ {name:'Affiliates',spend:18000,impressions:500000,clicks:20000,leads:2000,customers:700,revenue:73500,ltv:140},
+ {name:'Display',spend:24000,impressions:2100000,clicks:21000,leads:1260,customers:252,revenue:27720,ltv:125}
+];
+const money=n=>'£'+Math.round(n).toLocaleString('en-GB');
+const modelFactor={last:1,first:0.92,linear:1.06};
+function render(){
+ const shift=+document.querySelector('#shift').value;
+ document.querySelector('#shiftLabel').textContent=shift+'%';
+ const factor=modelFactor[document.querySelector('#model').value];
+ const totalSpend=channels.reduce((s,c)=>s+c.spend,0);
+ const best=[...channels].sort((a,b)=>b.revenue/b.spend-a.revenue/a.spend)[0];
+ const moved=totalSpend*shift/100;
+ const rows=channels.map(c=>{
+  const spend=c===best?c.spend+moved:c.spend-moved*(c.spend/(totalSpend-best.spend));
+  const scale=spend/c.spend;
+  const customers=c.customers*Math.pow(scale,0.82); // diminishing returns
+  const revenue=c.revenue*factor*Math.pow(scale,0.82);
+  return {...c,simSpend:spend,simCustomers:customers,simRevenue:revenue,
+   roas:revenue/spend,cac:spend/customers,ltvCac:c.ltv/(spend/customers)};
+ });
+ const spend=rows.reduce((s,c)=>s+c.simSpend,0),rev=rows.reduce((s,c)=>s+c.simRevenue,0);
+ const cust=rows.reduce((s,c)=>s+c.simCustomers,0);
+ const cards=[['Simulated spend',money(spend)],['Attributed revenue',money(rev)],['Blended ROAS',(rev/spend).toFixed(2)+'x'],['CAC',money(spend/cust)],['Customers',Math.round(cust).toLocaleString('en-GB')],['Best ROAS channel',best.name]];
+ document.querySelector('#kpis').innerHTML=cards.map(x=>`<article class="card"><div>${x[0]}</div><div class="kpi">${x[1]}</div></article>`).join('');
+ document.querySelector('#table').innerHTML='<table><tr><th>Channel</th><th>Spend</th><th>ROAS</th><th>CAC</th><th>LTV:CAC</th></tr>'+rows.map(c=>`<tr><td>${c.name}</td><td>${money(c.simSpend)}</td><td>${c.roas.toFixed(2)}x</td><td>${money(c.cac)}</td><td>${c.ltvCac.toFixed(2)}</td></tr>`).join('')+'</table>';
+ const stages=[['Impressions',channels.reduce((s,c)=>s+c.impressions,0)],['Clicks',channels.reduce((s,c)=>s+c.clicks,0)],['Leads',channels.reduce((s,c)=>s+c.leads,0)],['Customers',channels.reduce((s,c)=>s+c.customers,0)]];
+ document.querySelector('#funnel').innerHTML=stages.map(([n,v],i)=>`<p>${n}: ${v.toLocaleString('en-GB')}${i?' ('+(100*v/stages[i-1][1]).toFixed(1)+'% of previous)':''}</p><div class="bar"><i style="width:${Math.max(2,100*v/stages[0][1])}%"></i></div>`).join('');
+}
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',render));render();
+</script>
+</body>
+</html>
